@@ -1,6 +1,6 @@
 use super::Language;
+use bitvec::prelude::*;
 use sha2::{Digest, Sha256};
-use xbits::{FromBits, XBits};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mnemonic {
@@ -41,8 +41,9 @@ impl Mnemonic {
         // convert entropy to indices
         let indices: Vec<usize> = [entropy.to_vec(), vec![checksum]]
             .concat()
-            .bits()
+            .view_bits::<Msb0>()
             .chunks(11)
+            .map(|x| x.load_be::<usize>())
             .take(size)
             .collect();
 
@@ -81,7 +82,13 @@ impl Mnemonic {
 
     #[inline]
     pub fn entropy(&self) -> Vec<u8> {
-        let mut entropy: Vec<u8> = Vec::from_bits_chunk(self.indices(), 11);
+        let mut entropy: Vec<u8> = {
+            let mut bits = bitvec![u8, Msb0; 0; self.indices().count() * 11];
+            for (chunk, idx) in bits.chunks_mut(11).zip(self.indices()) {
+                chunk.store_be(idx);
+            }
+            bits.into_vec()
+        };
         entropy.pop(); // remove checksum
         entropy
     }
@@ -114,7 +121,13 @@ impl Mnemonic {
             return Err(MnemonicError::InvalidSize);
         }
 
-        let mut entropy = Vec::from_bits_chunk(indices.iter().copied(), 11);
+        let mut entropy = {
+            let mut bits = bitvec![u8, Msb0; 0; indices.len() * 11];
+            for (chunk, &idx) in bits.chunks_mut(11).zip(indices.iter()) {
+                chunk.store_be(idx);
+            }
+            bits.into_vec()
+        };
         let tail = entropy.pop().unwrap();
         let check_mask = 0xff << (8 - indices.len() / 3);
         let checksum = Sha256::digest(&entropy)[0] & check_mask;

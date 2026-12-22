@@ -1,9 +1,9 @@
 #![cfg(test)]
 
+use bitvec::prelude::*;
 use hex::FromHex;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
-use xbits::FromBits;
 
 /// test sha256, xbits
 /// test data from: <https://iancoleman.io/bip39>
@@ -52,7 +52,13 @@ fn test_checksum() {
             (24, 0b1111_1111),
         ])[&(indices.len())];
 
-        let mut indices_data = Vec::from_bits_chunk(indices.into_iter(), 11);
+        let mut indices_data = {
+            let mut bits = bitvec![u8, Msb0; 0; indices.len() * 11];
+            for (chunk, &val) in bits.chunks_mut(11).zip(indices.iter()) {
+                chunk.store_be(val);
+            }
+            bits.into_vec()
+        };
         let tail = indices_data.pop().unwrap();
         let checksum = Sha256::digest(&indices_data)[0];
 

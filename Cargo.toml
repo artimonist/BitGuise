@@ -19,7 +19,7 @@ clap = { version = "4.6", features = ["derive", "env"] }
 inquire = "0.9"
 thiserror = "2"
 anyhow = "1"
-xbits = "0.8"
+bitvec = "1"
 bitcoin = "0.32"
 unicode-normalization = "0.1"
 aes = "0.9"
