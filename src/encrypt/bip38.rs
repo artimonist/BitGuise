@@ -1,7 +1,7 @@
 use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use bitcoin::secp256k1::{self, Secp256k1};
 use bitcoin::{Address, Network, NetworkKind, PrivateKey, PublicKey, base58};
-use rand::RngCore;
+use rand::TryRng;
 use unicode_normalization::UnicodeNormalization;
 
 /// Prefix of all non ec encrypted keys.
@@ -21,7 +21,7 @@ pub trait NoneEc {
         let mut scrypt_key = [0u8; 64];
         {
             let pass = passphrase.nfc().collect::<String>();
-            let params = scrypt::Params::new(14, 8, 8, 64)?;
+            let params = scrypt::Params::new(14, 8, 8)?;
             scrypt::scrypt(pass.as_bytes(), &salt, &params, &mut scrypt_key)?;
         }
 
@@ -60,7 +60,7 @@ pub trait NoneEc {
         let mut scrypt_key = [0u8; 64];
         {
             let pass = passphrase.nfc().collect::<String>();
-            let params = scrypt::Params::new(14, 8, 8, 64)?;
+            let params = scrypt::Params::new(14, 8, 8)?;
             scrypt::scrypt(pass.as_bytes(), salt, &params, &mut scrypt_key)?;
         };
 
@@ -101,7 +101,7 @@ pub trait EcMultiply {
 
                 let pass_factor = {
                     let pass = passphrase.nfc().collect::<String>();
-                    let params = scrypt::Params::new(14, 8, 8, 32)?;
+                    let params = scrypt::Params::new(14, 8, 8)?;
                     let mut pre_factor = [0u8; 32];
                     scrypt::scrypt(pass.as_bytes(), &salt, &params, &mut pre_factor)?;
 
@@ -126,7 +126,7 @@ pub trait EcMultiply {
                 let mut pass_factor = [0u8; 32];
                 {
                     let pass = passphrase.nfc().collect::<String>();
-                    let params = scrypt::Params::new(14, 8, 8, 32)?;
+                    let params = scrypt::Params::new(14, 8, 8)?;
                     scrypt::scrypt(pass.as_bytes(), &entropy, &params, &mut pass_factor)?;
                 }
                 let pass_point = PrivateKey::from_slice(&pass_factor, NetworkKind::Main)?
@@ -166,7 +166,7 @@ pub trait EcMultiply {
         let mut scrypt_key = [0u8; 64];
         {
             let salt = [&address_hash[..4], &entropy[..8]].concat();
-            let params = scrypt::Params::new(10, 1, 1, 64)?;
+            let params = scrypt::Params::new(10, 1, 1)?;
             scrypt::scrypt(pass_point, &salt, &params, &mut scrypt_key)?;
         };
 
@@ -213,7 +213,7 @@ pub trait EcMultiply {
             let mut pre_factor = [0u8; 32];
             {
                 let pass = passphrase.nfc().collect::<String>();
-                let params = scrypt::Params::new(14, 8, 8, 64)?;
+                let params = scrypt::Params::new(14, 8, 8)?;
                 scrypt::scrypt(pass.as_bytes(), salt, &params, &mut pre_factor)?;
             }
             match lot_seq {
@@ -228,7 +228,7 @@ pub trait EcMultiply {
                 .public_key(&Secp256k1::default())
                 .to_bytes();
             let salt = [&address_hash[..4], &entropy[..8]].concat();
-            let params = scrypt::Params::new(10, 1, 1, 64)?;
+            let params = scrypt::Params::new(10, 1, 1)?;
             scrypt::scrypt(&pass_point, &salt, &params, &mut seed)?;
         }
 
@@ -295,14 +295,14 @@ impl Bip38 for str {
     #[inline]
     fn bip38_ec_factor(&self, lot: u32, seq: u32) -> Result<String> {
         let mut salt = [0u8; 8];
-        rand::thread_rng().fill_bytes(&mut salt);
+        rand::rng().try_fill_bytes(&mut salt);
         Self::generate_ec_factor(self, salt, lot, seq)
     }
 
     #[inline]
     fn bip38_ec_generate(&self) -> Result<String> {
         let mut seed = [0u8; 24];
-        rand::thread_rng().fill_bytes(&mut seed);
+        rand::rng().try_fill_bytes(&mut seed);
         Self::generate_ec_key(seed, self)
     }
 }

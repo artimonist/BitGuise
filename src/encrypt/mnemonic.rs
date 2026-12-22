@@ -79,7 +79,7 @@ impl MnemonicEncryption for Mnemonic {
         let pwd = password.nfc().to_string();
         let entropy_salt = self.entropy();
         let (entropy, salt) = entropy_salt.split_at(verify.desired_bytes());
-        let secret_key = derive_secret_key(pwd.as_bytes(), &salt)?;
+        let secret_key = derive_secret_key(pwd.as_bytes(), salt)?;
 
         let mnemonic = Mnemonic::new(entropy, self.language())?;
         let original = mnemonic_decrypt(&mnemonic, &secret_key)?;
@@ -154,7 +154,7 @@ fn derive_secret_key(pwd: &[u8], salt: &[u8]) -> Result<[u8; 64]> {
     let argon_salt = {
         let mut result = [0u8; 64];
         let scrypt_salt = [DEFAULT_SALT.as_bytes(), salt].concat();
-        let params = scrypt::Params::new(20, 8, 8, 64)?;
+        let params = scrypt::Params::new(20, 8, 8)?;
         scrypt::scrypt(pwd, &scrypt_salt, &params, &mut result)?;
 
         let (half1, half2) = result.split_at_mut(32);
