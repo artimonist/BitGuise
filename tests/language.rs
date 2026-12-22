@@ -1,6 +1,6 @@
 #![cfg(test)]
 use Language::*;
-use disguise::Language;
+use bitguise::Language;
 
 #[ignore = "pre test"]
 #[test]

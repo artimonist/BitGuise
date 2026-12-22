@@ -1,4 +1,4 @@
-use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit, generic_array::GenericArray};
+use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use bitcoin::secp256k1::{self, Secp256k1};
 use bitcoin::{Address, Network, NetworkKind, PrivateKey, PublicKey, base58};
 use rand::RngCore;
@@ -31,8 +31,8 @@ pub trait NoneEc {
 
             half1[..32].xor(&prvk.to_bytes()[..32]);
             let (part1, part2) = half1.split_at_mut(16);
-            cipher.encrypt_block(GenericArray::from_mut_slice(part1));
-            cipher.encrypt_block(GenericArray::from_mut_slice(part2));
+            cipher.encrypt_block(part1.try_into()?);
+            cipher.encrypt_block(part2.try_into()?);
 
             (part1, part2)
         };
@@ -68,8 +68,8 @@ pub trait NoneEc {
         let (half1, ref aes_key) = scrypt_key.split_at_mut(32);
         {
             let cipher = aes::Aes256::new_from_slice(aes_key)?;
-            cipher.decrypt_block(GenericArray::from_mut_slice(epart1));
-            cipher.decrypt_block(GenericArray::from_mut_slice(epart2));
+            cipher.decrypt_block(epart1.try_into()?);
+            cipher.decrypt_block(epart2.try_into()?);
             half1[..16].xor(epart1);
             half1[16..32].xor(epart2);
         }
@@ -175,11 +175,11 @@ pub trait EcMultiply {
             let cipher = aes::Aes256::new_from_slice(aes_key)?;
 
             part1[..16].xor(&seed[..16]);
-            cipher.encrypt_block(GenericArray::from_mut_slice(part1));
+            cipher.encrypt_block(part1.try_into()?);
 
             part2[..8].xor(&part1[8..16]);
             part2[8..16].xor(&seed[16..24]);
-            cipher.encrypt_block(GenericArray::from_mut_slice(part2));
+            cipher.encrypt_block(part2.try_into()?);
 
             (part1, part2)
         };
@@ -236,12 +236,12 @@ pub trait EcMultiply {
             let [part1, part2, ref aes_key] = seed.segments_mut([16, 16, 32]);
             let cipher = aes::Aes256::new_from_slice(aes_key)?;
 
-            let tmp2 = &mut epart2.to_vec();
-            cipher.decrypt_block(GenericArray::from_mut_slice(tmp2));
+            let tmp2 = &mut epart2.to_vec()[..16];
+            cipher.decrypt_block(tmp2.try_into()?);
             part2[..16].xor(&tmp2[..16]);
 
-            let tmp1 = &mut [&epart1[..8], &part2[..8]].concat();
-            cipher.decrypt_block(GenericArray::from_mut_slice(tmp1));
+            let tmp1 = &mut [&epart1[..8], &part2[..8]].concat()[..16];
+            cipher.decrypt_block(tmp1.try_into()?);
             part1[..16].xor(&tmp1[..16]);
 
             [&part1[..16], &part2[8..16]].concat().sha256_n(2)
@@ -340,6 +340,7 @@ derive_error!(Error::InnerError, scrypt::errors::InvalidParams);
 derive_error!(Error::InnerError, secp256k1::scalar::OutOfRangeError);
 derive_error!(Error::InnerError, bitcoin::secp256k1::Error);
 derive_error!(Error::InnerError, bitcoin::key::FromSliceError);
+derive_error!(Error::InnerError, core::array::TryFromSliceError);
 
 trait ByteOperation {
     fn sha256_n(&self, n: usize) -> [u8; 32];

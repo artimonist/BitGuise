@@ -1,5 +1,5 @@
 use crate::utils::inquire_password;
-use disguise::{MnemonicEncryption, Verify};
+use bitguise::{MnemonicEncryption, Verify};
 
 #[derive(clap::Parser, Debug)]
 pub struct EncryptCommand {

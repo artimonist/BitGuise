@@ -1,28 +1,28 @@
 [package]
-name = "disguise"
+name = "bitguise"
 version = "0.3.0"
 edition = "2024"
 
 description = "Disguise mnemonics and wallets in a simple way."
 authors = ["Artimonist <artimonist@gmail.com>"]
 homepage = "https://artimonist.org/"
-repository = "https://github.com/artimonist/disguise/"
+repository = "https://github.com/artimonist/bitguise/"
 license = "MIT"
 keywords = ["bitcoin", "wallet", "mnemonic", "crypto", "btc", "art"]
 categories = ["cryptography"]
 
 [[bin]]
-name = "disguise"
+name = "bitguise"
 
 [dependencies]
-clap = { version = "4.5", features = ["derive", "env"] }
-inquire = "0.7"
+clap = { version = "4.6", features = ["derive", "env"] }
+inquire = "0.9"
 thiserror = "2"
 anyhow = "1"
 xbits = "0.8"
 bitcoin = "0.32"
 unicode-normalization = "0.1"
-aes = "0.8"
+aes = "0.9"
 sha2 = "0.10"
 scrypt = "0.11"
 pbkdf2 = "0.12"

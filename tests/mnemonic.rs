@@ -1,7 +1,7 @@
 #![cfg(test)]
 use std::str::FromStr;
 
-use disguise::Mnemonic;
+use bitguise::Mnemonic;
 use hex::FromHex;
 use itertools::join;
 
