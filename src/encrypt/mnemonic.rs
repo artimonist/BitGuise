@@ -1,6 +1,6 @@
 use super::Error;
 use crate::{Mnemonic, Verify};
-use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit, generic_array::GenericArray};
+use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use unicode_normalization::UnicodeNormalization;
 
 const DEFAULT_SALT: &str = "Thanks Satoshi!";
@@ -79,7 +79,7 @@ impl MnemonicEncryption for Mnemonic {
         let pwd = password.nfc().to_string();
         let entropy_salt = self.entropy();
         let (entropy, salt) = entropy_salt.split_at(verify.desired_bytes());
-        let secret_key = derive_secret_key(pwd.as_bytes(), &salt)?;
+        let secret_key = derive_secret_key(pwd.as_bytes(), salt)?;
 
         let mnemonic = Mnemonic::new(entropy, self.language())?;
         let original = mnemonic_decrypt(&mnemonic, &secret_key)?;
@@ -154,7 +154,7 @@ fn derive_secret_key(pwd: &[u8], salt: &[u8]) -> Result<[u8; 64]> {
     let argon_salt = {
         let mut result = [0u8; 64];
         let scrypt_salt = [DEFAULT_SALT.as_bytes(), salt].concat();
-        let params = scrypt::Params::new(20, 8, 8, 64)?;
+        let params = scrypt::Params::new(20, 8, 8)?;
         scrypt::scrypt(pwd, &scrypt_salt, &params, &mut result)?;
 
         let (half1, half2) = result.split_at_mut(32);
@@ -200,10 +200,10 @@ fn mnemonic_encrypt(original: &Mnemonic, secret_key: &[u8; 64]) -> Result<Mnemon
         entropy[..32].xor(&mask[..32]);
         let (part1, part2) = entropy.split_at_mut(16);
 
-        let cipher = aes::Aes256::new(GenericArray::from_slice(aes_key));
-        cipher.encrypt_block(GenericArray::from_mut_slice(part1));
+        let cipher = aes::Aes256::new(aes_key.try_into()?);
+        cipher.encrypt_block(part1.try_into()?);
         if original.size() == 24 {
-            cipher.encrypt_block(GenericArray::from_mut_slice(part2));
+            cipher.encrypt_block(part2.try_into()?);
         }
         entropy.resize(original.size() / 3 * 4, 0);
     }
@@ -219,10 +219,10 @@ fn mnemonic_decrypt(mnemonic: &Mnemonic, secret_key: &[u8; 64]) -> Result<Mnemon
         entropy.resize(32, 0);
         let (part1, part2) = entropy.split_at_mut(16);
 
-        let cipher = aes::Aes256::new(GenericArray::from_slice(aes_key));
-        cipher.decrypt_block(GenericArray::from_mut_slice(part1));
+        let cipher = aes::Aes256::new(aes_key.try_into()?);
+        cipher.decrypt_block(part1.try_into()?);
         if mnemonic.size() == 24 {
-            cipher.decrypt_block(GenericArray::from_mut_slice(part2));
+            cipher.decrypt_block(part2.try_into()?);
         }
         entropy[..32].xor(&mask[..32]);
         entropy.resize(mnemonic.size() / 3 * 4, 0);

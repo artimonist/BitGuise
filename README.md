@@ -1,9 +1,9 @@
-# [Artimonist](https://github.com/artimonist) disguise
+# [Artimonist](https://github.com/artimonist) bitguise
 Disguise mnemonics and wallets in a simple way.
 
 ```mermaid
 ---
-title: Artimonist disguise
+title: Artimonist bitguise
 ---
 flowchart TD
     X(original mnemonic)

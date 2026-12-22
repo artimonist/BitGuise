@@ -4,7 +4,7 @@ use assert_cmd::Command;
 macro_rules! execute {
     ($args:literal) => {{
         let args = $args.split_whitespace().collect::<Vec<_>>();
-        let mut cmd = Command::cargo_bin("disguise").unwrap();
+        let mut cmd = Command::cargo_bin("bitguise").unwrap();
         let output = cmd
             .current_dir("tests/search")
             .args(&args)

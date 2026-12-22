@@ -1,7 +1,7 @@
-use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit, generic_array::GenericArray};
+use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use bitcoin::secp256k1::{self, Secp256k1};
 use bitcoin::{Address, Network, NetworkKind, PrivateKey, PublicKey, base58};
-use rand::RngCore;
+use rand::TryRng;
 use unicode_normalization::UnicodeNormalization;
 
 /// Prefix of all non ec encrypted keys.
@@ -21,7 +21,7 @@ pub trait NoneEc {
         let mut scrypt_key = [0u8; 64];
         {
             let pass = passphrase.nfc().collect::<String>();
-            let params = scrypt::Params::new(14, 8, 8, 64)?;
+            let params = scrypt::Params::new(14, 8, 8)?;
             scrypt::scrypt(pass.as_bytes(), &salt, &params, &mut scrypt_key)?;
         }
 
@@ -31,8 +31,8 @@ pub trait NoneEc {
 
             half1[..32].xor(&prvk.to_bytes()[..32]);
             let (part1, part2) = half1.split_at_mut(16);
-            cipher.encrypt_block(GenericArray::from_mut_slice(part1));
-            cipher.encrypt_block(GenericArray::from_mut_slice(part2));
+            cipher.encrypt_block(part1.try_into()?);
+            cipher.encrypt_block(part2.try_into()?);
 
             (part1, part2)
         };
@@ -60,7 +60,7 @@ pub trait NoneEc {
         let mut scrypt_key = [0u8; 64];
         {
             let pass = passphrase.nfc().collect::<String>();
-            let params = scrypt::Params::new(14, 8, 8, 64)?;
+            let params = scrypt::Params::new(14, 8, 8)?;
             scrypt::scrypt(pass.as_bytes(), salt, &params, &mut scrypt_key)?;
         };
 
@@ -68,8 +68,8 @@ pub trait NoneEc {
         let (half1, ref aes_key) = scrypt_key.split_at_mut(32);
         {
             let cipher = aes::Aes256::new_from_slice(aes_key)?;
-            cipher.decrypt_block(GenericArray::from_mut_slice(epart1));
-            cipher.decrypt_block(GenericArray::from_mut_slice(epart2));
+            cipher.decrypt_block(epart1.try_into()?);
+            cipher.decrypt_block(epart2.try_into()?);
             half1[..16].xor(epart1);
             half1[16..32].xor(epart2);
         }
@@ -101,7 +101,7 @@ pub trait EcMultiply {
 
                 let pass_factor = {
                     let pass = passphrase.nfc().collect::<String>();
-                    let params = scrypt::Params::new(14, 8, 8, 32)?;
+                    let params = scrypt::Params::new(14, 8, 8)?;
                     let mut pre_factor = [0u8; 32];
                     scrypt::scrypt(pass.as_bytes(), &salt, &params, &mut pre_factor)?;
 
@@ -126,7 +126,7 @@ pub trait EcMultiply {
                 let mut pass_factor = [0u8; 32];
                 {
                     let pass = passphrase.nfc().collect::<String>();
-                    let params = scrypt::Params::new(14, 8, 8, 32)?;
+                    let params = scrypt::Params::new(14, 8, 8)?;
                     scrypt::scrypt(pass.as_bytes(), &entropy, &params, &mut pass_factor)?;
                 }
                 let pass_point = PrivateKey::from_slice(&pass_factor, NetworkKind::Main)?
@@ -166,7 +166,7 @@ pub trait EcMultiply {
         let mut scrypt_key = [0u8; 64];
         {
             let salt = [&address_hash[..4], &entropy[..8]].concat();
-            let params = scrypt::Params::new(10, 1, 1, 64)?;
+            let params = scrypt::Params::new(10, 1, 1)?;
             scrypt::scrypt(pass_point, &salt, &params, &mut scrypt_key)?;
         };
 
@@ -175,11 +175,11 @@ pub trait EcMultiply {
             let cipher = aes::Aes256::new_from_slice(aes_key)?;
 
             part1[..16].xor(&seed[..16]);
-            cipher.encrypt_block(GenericArray::from_mut_slice(part1));
+            cipher.encrypt_block(part1.try_into()?);
 
             part2[..8].xor(&part1[8..16]);
             part2[8..16].xor(&seed[16..24]);
-            cipher.encrypt_block(GenericArray::from_mut_slice(part2));
+            cipher.encrypt_block(part2.try_into()?);
 
             (part1, part2)
         };
@@ -213,7 +213,7 @@ pub trait EcMultiply {
             let mut pre_factor = [0u8; 32];
             {
                 let pass = passphrase.nfc().collect::<String>();
-                let params = scrypt::Params::new(14, 8, 8, 64)?;
+                let params = scrypt::Params::new(14, 8, 8)?;
                 scrypt::scrypt(pass.as_bytes(), salt, &params, &mut pre_factor)?;
             }
             match lot_seq {
@@ -228,7 +228,7 @@ pub trait EcMultiply {
                 .public_key(&Secp256k1::default())
                 .to_bytes();
             let salt = [&address_hash[..4], &entropy[..8]].concat();
-            let params = scrypt::Params::new(10, 1, 1, 64)?;
+            let params = scrypt::Params::new(10, 1, 1)?;
             scrypt::scrypt(&pass_point, &salt, &params, &mut seed)?;
         }
 
@@ -236,12 +236,12 @@ pub trait EcMultiply {
             let [part1, part2, ref aes_key] = seed.segments_mut([16, 16, 32]);
             let cipher = aes::Aes256::new_from_slice(aes_key)?;
 
-            let tmp2 = &mut epart2.to_vec();
-            cipher.decrypt_block(GenericArray::from_mut_slice(tmp2));
+            let tmp2 = &mut epart2.to_vec()[..16];
+            cipher.decrypt_block(tmp2.try_into()?);
             part2[..16].xor(&tmp2[..16]);
 
-            let tmp1 = &mut [&epart1[..8], &part2[..8]].concat();
-            cipher.decrypt_block(GenericArray::from_mut_slice(tmp1));
+            let tmp1 = &mut [&epart1[..8], &part2[..8]].concat()[..16];
+            cipher.decrypt_block(tmp1.try_into()?);
             part1[..16].xor(&tmp1[..16]);
 
             [&part1[..16], &part2[8..16]].concat().sha256_n(2)
@@ -295,14 +295,14 @@ impl Bip38 for str {
     #[inline]
     fn bip38_ec_factor(&self, lot: u32, seq: u32) -> Result<String> {
         let mut salt = [0u8; 8];
-        rand::thread_rng().fill_bytes(&mut salt);
+        rand::rng().try_fill_bytes(&mut salt);
         Self::generate_ec_factor(self, salt, lot, seq)
     }
 
     #[inline]
     fn bip38_ec_generate(&self) -> Result<String> {
         let mut seed = [0u8; 24];
-        rand::thread_rng().fill_bytes(&mut seed);
+        rand::rng().try_fill_bytes(&mut seed);
         Self::generate_ec_key(seed, self)
     }
 }
@@ -340,6 +340,7 @@ derive_error!(Error::InnerError, scrypt::errors::InvalidParams);
 derive_error!(Error::InnerError, secp256k1::scalar::OutOfRangeError);
 derive_error!(Error::InnerError, bitcoin::secp256k1::Error);
 derive_error!(Error::InnerError, bitcoin::key::FromSliceError);
+derive_error!(Error::InnerError, core::array::TryFromSliceError);
 
 trait ByteOperation {
     fn sha256_n(&self, n: usize) -> [u8; 32];

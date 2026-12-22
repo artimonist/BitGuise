@@ -33,3 +33,4 @@ derive_error!(Error::EncryptError, argon2::Error);
 derive_error!(Error::EncryptError, scrypt::errors::InvalidOutputLen);
 derive_error!(Error::EncryptError, scrypt::errors::InvalidParams);
 derive_error!(Error::EncryptError, bitcoin::bip32::Error);
+derive_error!(Error::EncryptError, core::array::TryFromSliceError);

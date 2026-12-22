@@ -1,4 +1,4 @@
-use disguise::Language;
+use bitguise::Language;
 use std::str::FromStr;
 
 use crate::Execute;

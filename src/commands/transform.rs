@@ -1,5 +1,5 @@
 use crate::commands::Execute;
-use disguise::{Mnemonic, Transform};
+use bitguise::{Mnemonic, Transform};
 
 #[derive(clap::Parser, Debug)]
 pub struct TransformCommand {
